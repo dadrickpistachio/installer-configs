@@ -7,10 +7,6 @@ user_actions:
   confirm_model:
     title: "Confirm your model"
     description: "Please check that your device is a Pixel 5 (redfin)."
-  confirm_os:
-    title: "Confirm OS version"
-    description: "Your device must be running the last version of Android 13 (TQ3A.230901.001) before installing Ubuntu Touch. It won't work with a different Android version or a previously installed custom ROM!"
-    link: "https://developers.google.com/android/images#redfin"
   unlock_phone:
     title: "Unlock the bootloader"
     description: "Before installing Ubuntu Touch you must unlock the bootloader of your phone manually. Follow the steps in the linked page if you haven't already."
@@ -37,7 +33,6 @@ user_actions:
     button: true
 unlock:
   - "confirm_model"
-  - "confirm_os"
   - "unlock_phone"
 operating_systems:
   - name: "Ubuntu Touch"
@@ -56,7 +51,7 @@ operating_systems:
         type: "checkbox"
       - var: "partition"
         name: "Partitioning"
-        tooltip: "Changes partition sizes as required. Only necessary for first time installations."
+        tooltip: "Flashes Android 13 firmware and changes partition sizes as required. Downloads the 2.4 GB stock factory image. Only necessary for first time installations."
         type: "checkbox"
         value: true
       - var: "bootstrap"
@@ -88,8 +83,8 @@ operating_systems:
           - fastboot:set_active:
               slot: "a"
       ### Download factory images (if requested)
-      # vendor.img comes from Google's factory image, which matches the
-      # firmware required by confirm_os.
+      # Ubuntu Touch needs the stock bootloader, radio, vbmeta and vendor
+      # images, which are all downloaded as stock Android.
       - actions:
           - core:download:
               group: "stock"
@@ -143,6 +138,54 @@ operating_systems:
                   dir: "unpacked"
         condition:
           var: "bootstrap"
+          value: true
+      ### Flash stock firmware (if requested), same order and rebooting
+      # in between as flash-all.sh does.
+      - actions:
+          - fastboot:flash:
+              partitions:
+                - partition: "bootloader"
+                  file: "unpacked/redfin-tq3a.230901.001/bootloader-redfin-r3-0.5-9825705.img"
+                  group: "stock"
+        condition:
+          var: "partition"
+          value: true
+      - actions:
+          - fastboot:reboot_bootloader:
+        fallback:
+          - core:user_action:
+              action: "bootloader"
+        condition:
+          var: "partition"
+          value: true
+      - actions:
+          - fastboot:flash:
+              partitions:
+                - partition: "radio"
+                  file: "unpacked/redfin-tq3a.230901.001/radio-redfin-g7250-00258-230518-b-10157620.img"
+                  group: "stock"
+        condition:
+          var: "partition"
+          value: true
+      - actions:
+          - fastboot:reboot_bootloader:
+        fallback:
+          - core:user_action:
+              action: "bootloader"
+        condition:
+          var: "partition"
+          value: true
+      - actions:
+          - fastboot:flash:
+              partitions:
+                - partition: "vbmeta_a"
+                  file: "unpacked/vbmeta.img"
+                  group: "stock"
+                - partition: "vbmeta_system_a"
+                  file: "unpacked/vbmeta_system.img"
+                  group: "stock"
+        condition:
+          var: "partition"
           value: true
       ### Set up logical partitions (if requested)
       - actions:
